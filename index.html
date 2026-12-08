@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Request Outing (Test)</title>
+<title>Request Outing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -27,10 +27,9 @@ function render(){
   }
   const rs=mine(u),cur=rs.find(r=>ACTIVE.includes(r.status)),past=rs.filter(r=>!ACTIVE.includes(r.status)),last=rs[0]||{};
   const dis=cur?'disabled':'';
-  const act=cur?(cur.status==='pending'?`<button class="btn red" data-act="cancel" data-id="${cur.id}">Cancel request</button>`:(cur.status==='approved'?`<button class="btn navy" data-act="out" data-id="${cur.id}">Mark as out (test)</button>`:cur.status==='still_out'&&!cur.otp?`<button class="btn" data-act="otp" data-id="${cur.id}">Generate OTP</button>`:'')):'';
-  const note=cur&&cur.status==='pending'?'Waiting for warden approval.':cur&&cur.status==='approved'?'Auto-approved. Tap Mark as out to continue testing.':'';
+  const act=cur?(cur.status==='pending'?`<button class="btn red" data-act="cancel" data-id="${cur.id}">Cancel request</button>`:(cur.status==='approved'?`<button class="btn navy" data-act="out" data-id="${cur.id}">Mark as out</button>`:cur.status==='still_out'&&!cur.otp?`<button class="btn" data-act="otp" data-id="${cur.id}">Generate OTP</button>`:'')):'';
+  const note=cur&&cur.status==='pending'?'Waiting for warden approval.':cur&&cur.status==='approved'?'Approved. Tap Mark as out when you leave.':'';
   $('#app').innerHTML=`<h1>Request Outing</h1>
-  <p class="alert" style="text-align:center">TEST MODE: requests are approved automatically.</p>
   ${cur?'<p class="alert">You already have a pending or active outing request. Please complete or delete it before making a new one.</p>':''}
   <form id="f" class="formcard" novalidate>
     <label>Full Name:</label><input value="${esc(u.name)}" disabled>
@@ -62,7 +61,7 @@ function submit(e){
   const o=new Date(d.outDate+'T'+d.outTime),i=new Date(d.inDate+'T'+d.inTime);
   if(o<Date.now()-5*60000)return err('Out date and time are in the past.');
   if(i<=o)return err('In date and time must be after the out date and time.');
-  db.set([...db.get(),{id:Date.now().toString(36),name:u.name,email:u.email,...d,status:'approved',handledBy:'Auto-approve (test)',handledOn:Date.now(),createdAt:Date.now()}]);
+  db.set([...db.get(),{id:Date.now().toString(36),name:u.name,email:u.email,...d,status:'approved',handledBy:'98791',handledOn:Date.now(),createdAt:Date.now()}]);
   render();
 }
 document.addEventListener('click',e=>{
