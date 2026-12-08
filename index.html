@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request Outing (Test)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="hdr"></div>
+<main class="page" id="app"></main>
+<script src="shared.js"></script>
+<script>
+const mine=u=>db.get().filter(r=>r.email===u.email).sort((a,b)=>b.createdAt-a.createdAt);
+function render(){
+  const u=ses.get(SKEY);
+  $('#hdr').innerHTML=header('REQUEST OUTING',u,'email');
+  const lo=$('#logout');if(lo)lo.onclick=()=>{ses.del(SKEY);render()};
+  if(!u){
+    $('#app').innerHTML=`<h1>Student Login</h1><form id="lf" class="formcard"><label>Full Name:</label><input name="name" required><label>Email (SRM):</label><input name="email" type="email" placeholder="xx1234@srmist.edu.in" required><p class="alert" id="le"></p><button class="btn narrow">Continue</button></form>`;
+    $('#lf').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+      if(!/@srmist\.edu\.in$/i.test(d.email)){$('#le').textContent='Use your @srmist.edu.in email.';return}
+      ses.set(SKEY,{name:d.name.trim(),email:d.email.trim().toLowerCase()});render()};
+    return;
+  }
+  const rs=mine(u),cur=rs.find(r=>ACTIVE.includes(r.status)),past=rs.filter(r=>!ACTIVE.includes(r.status)),last=rs[0]||{};
+  const dis=cur?'disabled':'';
+  const act=cur?(cur.status==='pending'?`<button class="btn red" data-act="cancel" data-id="${cur.id}">Cancel request</button>`:(cur.status==='approved'?`<button class="btn navy" data-act="out" data-id="${cur.id}">Mark as out (test)</button>`:cur.status==='still_out'&&!cur.otp?`<button class="btn" data-act="otp" data-id="${cur.id}">Generate OTP</button>`:'')):'';
+  const note=cur&&cur.status==='pending'?'Waiting for warden approval.':cur&&cur.status==='approved'?'Auto-approved. Tap Mark as out to continue testing.':'';
+  $('#app').innerHTML=`<h1>Request Outing</h1>
+  <p class="alert" style="text-align:center">TEST MODE: requests are approved automatically.</p>
+  ${cur?'<p class="alert">You already have a pending or active outing request. Please complete or delete it before making a new one.</p>':''}
+  <form id="f" class="formcard" novalidate>
+    <label>Full Name:</label><input value="${esc(u.name)}" disabled>
+    <label>Email (SRM):</label><input value="${esc(u.email)}" disabled>
+    <label>Room Number:</label><input name="room" placeholder="Enter your room number" value="${esc(last.room)}" ${dis}>
+    <label>Hostel Name:</label><input name="hostel" placeholder="Enter your hostel name" value="${esc(last.hostel)}" ${dis}>
+    <label>Out Date:</label><input name="outDate" type="date" ${dis}>
+    <label>Out Time:</label><input name="outTime" type="time" ${dis}>
+    <label>In Date:</label><input name="inDate" type="date" ${dis}>
+    <label>In Time:</label><input name="inTime" type="time" ${dis}>
+    <label>Reason for Outing:</label><input name="reason" placeholder="Enter reason for outing" ${dis}>
+    <label>Parent Email:</label><input name="parentEmail" type="email" value="${esc(last.parentEmail)}" ${dis}>
+    <label>Parent Phone:</label><input name="parentPhone" inputmode="numeric" maxlength="10" value="${esc(last.parentPhone)}" ${dis}>
+    <p class="alert" id="err"></p>
+    <button class="btn narrow" ${dis}>Send Request</button>
+  </form>
+  ${cur?`<div class="row">${card(cur,{title:'Current Request',actions:act+(note?`<p style="margin-top:12px;color:#6b7280">${note}</p>`:'')})}${cur.otp?`<div class="otp"><h3>OTP for Arch Gate</h3><p><b>Out Date: ${esc(cur.outDate)} | In Date: ${esc(cur.inDate)}</b></p><div class="code">${esc(cur.otp)}</div><small>Please present this OTP at the Arch Gate when returning to SRM.</small></div>`:''}</div>`:''}
+  <h2>Past Outings</h2>
+  ${past.length?`<div class="grid">${past.map(r=>card(r)).join('')}</div>`:'<p class="empty">No past outings yet.</p>'}`;
+  $('#f').onsubmit=submit;
+}
+function submit(e){
+  e.preventDefault();
+  const u=ses.get(SKEY),d=Object.fromEntries(new FormData(e.target)),err=m=>$('#err').textContent=m;
+  for(const k in d)d[k]=d[k].trim();
+  if(Object.values(d).some(v=>!v))return err('Fill in every field.');
+  if(!/^\S+@\S+\.\S+$/.test(d.parentEmail))return err('Enter a valid parent email.');
+  if(!/^\d{10}$/.test(d.parentPhone))return err('Parent phone must be 10 digits.');
+  const o=new Date(d.outDate+'T'+d.outTime),i=new Date(d.inDate+'T'+d.inTime);
+  if(o<Date.now()-5*60000)return err('Out date and time are in the past.');
+  if(i<=o)return err('In date and time must be after the out date and time.');
+  db.set([...db.get(),{id:Date.now().toString(36),name:u.name,email:u.email,...d,status:'approved',handledBy:'Auto-approve (test)',handledOn:Date.now(),createdAt:Date.now()}]);
+  render();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const id=b.dataset.id;
+  if(b.dataset.act==='out')update(id,r=>{r.status='still_out'});
+  if(b.dataset.act==='otp')update(id,r=>{r.otp=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000)});
+  if(b.dataset.act==='cancel'&&confirm('Cancel this request?'))db.set(db.get().filter(r=>r.id!==id));
+  render();
+});
+addEventListener('storage',()=>{if(!document.activeElement.matches('input'))render()});
+render();
+</script>
+</body>
+</html>
