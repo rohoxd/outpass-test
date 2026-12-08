@@ -29,17 +29,17 @@ function render(){
   const list=n(tab);
   const acts=r=>tab==='pending'?`<div class="btns"><button class="btn" data-act="approved" data-id="${r.id}">Approve</button><button class="btn red" data-act="rejected" data-id="${r.id}">Reject</button></div>`
     :tab==='approved'?`<button class="btn navy" data-act="still_out" data-id="${r.id}">Mark as out</button>`
-    :tab==='out'?`<button class="btn" data-act="confirmed" data-id="${r.id}">Confirm return</button>`:'';
+    :tab==='out'?`<button class="btn" data-act="confirmed" data-id="${r.id}">Mark as in</button>`:'';
   $('#app').innerHTML=`<h1>Outing Requests</h1>
-  <h2 style="font-size:16px;margin-top:22px;text-align:center;border:0">Verify OTP at Arch Gate</h2>
-  <form id="vf" class="verify"><input name="otp" placeholder="6-digit OTP" inputmode="numeric" maxlength="6" aria-label="OTP"><button class="btn">Confirm return</button></form>
+  <h2 style="font-size:16px;margin-top:22px;text-align:center;border:0">Mark student in with OTP</h2>
+  <form id="vf" class="verify"><input name="otp" placeholder="6-digit OTP" inputmode="numeric" maxlength="6" aria-label="OTP"><button class="btn">Mark as in</button></form>
   <p style="text-align:center" class="${msg.startsWith('OTP')?'alert':'ok'}">${esc(msg)}</p>
   <div class="tabs">${Object.keys(G).map(k=>`<button class="tab ${k===tab?'on':''}" data-tab="${k}">${L[k]} (${n(k).length})</button>`).join('')}</div>
   ${list.length?`<div class="grid">${list.map(r=>card(r,{full:true,title:r.name,actions:acts(r)})).join('')}</div>`:'<p class="empty">Nothing here.</p>'}`;
   $('#vf').onsubmit=e=>{e.preventDefault();const c=new FormData(e.target).get('otp').trim();
     const r=db.get().find(x=>x.status==='still_out'&&x.otp&&x.otp===c);
     if(!r)msg='OTP not found for any student who is currently out.';
-    else{update(r.id,x=>{x.status='confirmed';x.handledBy=ses.get(WKEY).name;x.handledOn=Date.now()});msg='Return confirmed for '+r.name+'.'}
+    else{update(r.id,x=>{x.status='confirmed';x.handledBy=ses.get(WKEY).name;x.handledOn=Date.now()});msg=r.name+' is marked in. They can now request a new outpass.'}
     render()};
 }
 document.addEventListener('click',e=>{
